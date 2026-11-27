@@ -1,0 +1,24 @@
+# Cloudflare Pages caching rules (https://developers.cloudflare.com/pages/configuration/headers/)
+
+# Vite's build output: file names carry a content hash, so they never change.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# Instrument samples and PDF fonts: big, and they rarely change. Their names
+# aren't hashed, so cache for a month rather than forever; rename a file if it
+# has to change straight away.
+/samples/*
+  Cache-Control: public, max-age=2592000, stale-while-revalidate=86400
+/fonts/*
+  Cache-Control: public, max-age=2592000, stale-while-revalidate=86400
+
+# Help guide screenshots: updated with the app, so only keep them a day.
+/help/*
+  Cache-Control: public, max-age=86400
+
+# The page itself always checks for a new version, so a deploy shows up on
+# the next visit.
+/
+  Cache-Control: public, max-age=0, must-revalidate
+/index.html
+  Cache-Control: public, max-age=0, must-revalidate
