@@ -5,7 +5,7 @@ import { TIME_SIGNATURES, timeSigLabel } from '../chart/model';
 import { MAX_BPM, MIN_BPM, clampBpm, useApp } from '../store';
 import { type Tonic, prettyAccidentals, tonicsFor } from '../theory/keys';
 import { SCALE_LIST, type ScaleId } from '../theory/scales';
-import { IconHelp, IconMidi, IconSettings, IconVolume, Logo } from './icons';
+import { IconHelp, IconMidi, IconSettings, IconVolume } from './icons';
 import { MIN_TAPS, RESET_MS, addTap, tempoFromTaps } from './tapTempo';
 
 interface Props {
@@ -22,23 +22,57 @@ export function Header({ midi, loadingInstrument, onInstrument }: Props) {
   const instrument = useApp((s) => s.instrument);
   const recording = useApp((s) => s.mode === 'recording' || s.mode === 'count-in');
   const setPanel = useApp((s) => s.setPanel);
+  const page = useApp((s) => s.page);
+  const setSettings = useApp((s) => s.setSettings);
 
   return (
     <header className="header">
       <div className="header-top">
-      <div className="brand">
-        <Logo />
-        <span className="brand-name">ChordScope</span>
+        <div className="brand">
+          <span className="brand-name">ChordScope</span>
+          <span className="brand-model">CS-1</span>
+        </div>
+        <div className="page-tabs" role="tablist" aria-label="Page">
+          {(
+            [
+              ['play', 'Play'],
+              ['chart', 'Chart'],
+            ] as const
+          ).map(([p, label]) => (
+            <button
+              key={p}
+              type="button"
+              role="tab"
+              aria-selected={page === p}
+              className={`page-tab ${page === p ? 'is-on' : ''}`}
+              onClick={() => setSettings({ page: p })}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <span className="header-spacer" />
+        <MidiStatusControl midi={midi} />
         <span className="header-icons">
-          <button type="button" className="icon-btn icon-btn-sm" aria-label="Guide" title="How ChordScope works" onClick={() => setPanel('help')}>
+          <button
+            type="button"
+            className="icon-btn icon-btn-sm"
+            aria-label="Guide"
+            title="How ChordScope works"
+            onClick={() => setPanel('help')}
+          >
             <IconHelp />
           </button>
-          <button type="button" className="icon-btn icon-btn-sm" aria-label="Settings" title="Settings" onClick={() => setPanel('settings')}>
+          <button
+            type="button"
+            className="icon-btn icon-btn-sm"
+            aria-label="Settings"
+            title="Settings"
+            onClick={() => setPanel('settings')}
+          >
             <IconSettings />
           </button>
         </span>
-      </div>
-      <MidiStatusControl midi={midi} />
       </div>
 
       <div className="header-controls">
@@ -46,24 +80,31 @@ export function Header({ midi, loadingInstrument, onInstrument }: Props) {
           <span className="field-label" id="key-label">
             Key
           </span>
-          <select className="select select-tonic" aria-label="Key note" value={key} onChange={(e) => setKey(e.target.value as Tonic)}>
-            {tonicsFor(scale).map((k) => (
-              <option key={k} value={k}>
-                {prettyAccidentals(k)}
-              </option>
-            ))}
-          </select>
-          <select className="select" aria-label="Scale" value={scale} onChange={(e) => setScale(e.target.value as ScaleId)}>
-            {[...new Set(SCALE_LIST.map((s) => s.group))].map((group) => (
-              <optgroup key={group} label={group}>
-                {SCALE_LIST.filter((s) => s.group === group).map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.label}
-                  </option>
-                ))}
-              </optgroup>
-            ))}
-          </select>
+          <span className="field-row">
+            <select
+              className="select select-tonic"
+              aria-label="Key note"
+              value={key}
+              onChange={(e) => setKey(e.target.value as Tonic)}
+            >
+              {tonicsFor(scale).map((k) => (
+                <option key={k} value={k}>
+                  {prettyAccidentals(k)}
+                </option>
+              ))}
+            </select>
+            <select className="select" aria-label="Scale" value={scale} onChange={(e) => setScale(e.target.value as ScaleId)}>
+              {[...new Set(SCALE_LIST.map((s) => s.group))].map((group) => (
+                <optgroup key={group} label={group}>
+                  {SCALE_LIST.filter((s) => s.group === group).map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.label}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+          </span>
         </div>
 
         <Tempo locked={recording} />
@@ -92,7 +133,6 @@ export function Header({ midi, loadingInstrument, onInstrument }: Props) {
         </label>
 
         <Volume />
-
       </div>
     </header>
   );
@@ -237,34 +277,39 @@ function Volume() {
   const level = volume === 0 ? 0 : volume < 0.5 ? 1 : 2;
 
   return (
-    <div className="field volume">
-      <button
-        type="button"
-        className="volume-btn"
-        aria-label={volume === 0 ? 'Unmute' : 'Mute'}
-        onClick={() => {
-          if (volume > 0) {
-            beforeMute.current = volume;
-            setVolume(0);
-          } else {
-            setVolume(beforeMute.current || 0.8);
-          }
-        }}
-      >
-        <IconVolume level={level} />
-      </button>
-      <input
-        className="volume-slider"
-        type="range"
-        min={0}
-        max={100}
-        step={1}
-        value={Math.round(volume * 100)}
-        onChange={(e) => setVolume(Number(e.target.value) / 100)}
-        aria-label="Volume"
-        aria-valuetext={`${Math.round(volume * 100)}%`}
-        style={{ ['--fill' as string]: `${volume * 100}%` }}
-      />
+    <div className="field volume" role="group" aria-labelledby="volume-label">
+      <span className="field-label" id="volume-label">
+        Volume
+      </span>
+      <span className="field-row">
+        <button
+          type="button"
+          className="volume-btn"
+          aria-label={volume === 0 ? 'Unmute' : 'Mute'}
+          onClick={() => {
+            if (volume > 0) {
+              beforeMute.current = volume;
+              setVolume(0);
+            } else {
+              setVolume(beforeMute.current || 0.8);
+            }
+          }}
+        >
+          <IconVolume level={level} />
+        </button>
+        <input
+          className="volume-slider"
+          type="range"
+          min={0}
+          max={100}
+          step={1}
+          value={Math.round(volume * 100)}
+          onChange={(e) => setVolume(Number(e.target.value) / 100)}
+          aria-label="Volume"
+          aria-valuetext={`${Math.round(volume * 100)}%`}
+          style={{ ['--fill' as string]: `${volume * 100}%` }}
+        />
+      </span>
     </div>
   );
 }
@@ -274,7 +319,10 @@ function MidiStatusControl({ midi }: { midi: ReturnType<typeof useMidi> }) {
 
   if (status === 'unsupported') {
     return (
-      <div className="midi-chip is-off" title={support === 'insecure-context' ? 'Web MIDI needs https:// or localhost' : undefined}>
+      <div
+        className="midi-chip is-off"
+        title={support === 'insecure-context' ? 'Web MIDI needs https:// or localhost' : undefined}
+      >
         <IconMidi />
         <span>No MIDI in this browser</span>
       </div>
@@ -285,7 +333,13 @@ function MidiStatusControl({ midi }: { midi: ReturnType<typeof useMidi> }) {
     return (
       <button type="button" className="midi-chip is-action" onClick={connect} disabled={status === 'requesting'}>
         <IconMidi />
-        <span>{status === 'requesting' ? 'Waiting for permission…' : status === 'denied' ? 'MIDI blocked — try again' : 'Connect MIDI'}</span>
+        <span>
+          {status === 'requesting'
+            ? 'Waiting for permission…'
+            : status === 'denied'
+              ? 'MIDI blocked — try again'
+              : 'Connect MIDI'}
+        </span>
       </button>
     );
   }

@@ -87,6 +87,47 @@ const FUNCTION_NAMES = ['Tonic', 'Supertonic', 'Mediant', 'Subdominant', 'Domina
  * its own conventionally means sus4, and a reader can't hear the difference
  * on paper otherwise.)
  */
+/** tonal suffixes that read badly as they are → how a player writes them. */
+const SUFFIX_NAMES: Readonly<Record<string, string>> = {
+  'm/ma7': 'm(maj7)',
+  mMaj7: 'm(maj7)',
+  Madd9: 'add9',
+  madd9: 'm(add9)',
+  Mb5: '(♭5)',
+  'M#5': '+',
+  'M7b5': 'maj7♯11',
+  '7add6': '13',
+  '6add9': '6/9',
+  '69': '6/9',
+  m69: 'm6/9',
+  alt7: '7♭9',
+  'M7#5': 'maj7♯5',
+  'M#5add9': '+(add9)',
+};
+
+/** 'other' chords with a proper Nashville spelling (main symbol + superscript). */
+const NASHVILLE_OTHER: Readonly<Record<string, { main: string; sup: string }>> = {
+  'm/ma7': { main: '-', sup: '(△7)' },
+  mMaj7: { main: '-', sup: '(△7)' },
+  'M#5': { main: '+', sup: '' },
+  Madd9: { main: '', sup: 'add9' },
+};
+
+/**
+ * A raw tonal suffix as a player would write it: "Madd9" → "add9",
+ * "7b9" → "7♭9", "9no5" → "9" (a missing fifth isn't worth printing),
+ * "m/ma7" → "m(maj7)".
+ */
+export function prettySuffix(raw: string): string {
+  if (raw in SUFFIX_NAMES) return SUFFIX_NAMES[raw];
+  return raw
+    .replace(/no5$/, '')
+    .replace(/^M(?=add)/, '')
+    .replace(/^M(?=\d)/, 'maj')
+    .replace(/b(?=\d)/g, '♭')
+    .replace(/#(?=\d)/g, '♯');
+}
+
 const QUALITY_SUFFIX: Readonly<Record<Exclude<Quality, 'other'>, { main: string; sup: string }>> = {
   major: { main: '', sup: '' },
   minor: { main: '-', sup: '' },
@@ -167,7 +208,7 @@ export function nashvilleSymbol(
 ): NashvilleSymbol {
   const { accidental, numeral } = degreeToNumeral(degree, key);
   const { main, sup } =
-    quality === 'other' ? { main: '', sup: otherSuffix } : QUALITY_SUFFIX[quality];
+    quality === 'other' ? (NASHVILLE_OTHER[otherSuffix] ?? { main: '', sup: prettySuffix(otherSuffix) }) : QUALITY_SUFFIX[quality];
   const bass = bassDegree != null && bassDegree !== degree ? degreeToNumeral(bassDegree, key) : undefined;
   return {
     accidental,

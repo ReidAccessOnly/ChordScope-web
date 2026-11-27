@@ -52,7 +52,7 @@ export function Welcome() {
             <button type="button" className="btn btn-quiet" onClick={() => done(true)}>
               Show me around
             </button>
-            <button type="button" className="btn btn-brass" onClick={() => done()} autoFocus>
+            <button type="button" className="btn btn-primary" onClick={() => done()} autoFocus>
               Start playing
             </button>
           </div>

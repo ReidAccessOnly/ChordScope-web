@@ -182,6 +182,26 @@ describe('inversions', () => {
   });
 });
 
+describe('names players write', () => {
+  it('keeps every note of a minor-major seventh', () => {
+    const a = analyzeChord(chord('C4', 'Eb4', 'B4'), 'C')!;
+    expect(a.chordSymbol).toBe('Cm(maj7)'); // was cut to "Cm"
+    expect(a.nashville.main).toBe('-');
+    expect(analyzeChord(chord('A3', 'C4', 'Ab4'), 'C')).not.toMatchObject({ chordSymbol: 'Am/C' });
+  });
+  it('writes unusual suffixes readably', () => {
+    expect(analyzeChord(chord('C4', 'E4', 'Gb4'), 'C')?.chordSymbol).toBe('C(♭5)');
+    expect(analyzeChord(chord('C4', 'E4', 'G4', 'D5'), 'C')?.chordSymbol).toBe('Cadd9');
+    expect(analyzeChord(chord('C4', 'E4', 'G4', 'Bb4', 'Db5'), 'C')?.chordSymbol).toBe('C7♭9');
+  });
+  it('names everyday colour chords the usual way, inversions included', () => {
+    expect(analyzeChord(chord('E3', 'G4', 'C5', 'D5'), 'C')?.chordSymbol).toBe('Cadd9/E'); // not "Em7♯5"
+    expect(analyzeChord(chord('G2', 'F4', 'B4', 'E5'), 'C')?.chordSymbol).toBe('G13'); // not "G7add6"
+    expect(analyzeChord(chord('C3', 'G3', 'D4', 'E4', 'A4'), 'C')?.chordSymbol).toBe('C6/9');
+    expect(analyzeChord(chord('A3', 'C4', 'C#4', 'E4'), 'C')).toBeNull(); // not "D♭m♭6M7/A"
+  });
+});
+
 describe('ambiguous note sets', () => {
   it('C-E-G-A is C6 over C, Am7 over A', () => {
     expect(analyzeChord(chord('C4', 'E4', 'G4', 'A4'), 'C')?.chordSymbol).toBe('C6');
@@ -208,6 +228,17 @@ describe('no chord', () => {
     expect(analyzeChord([], 'C')).toBeNull();
     expect(analyzeChord([60], 'C')).toBeNull();
     expect(analyzeChord([60, 72], 'C')).toBeNull(); // octave = one pitch class
+  });
+  it('leaves two notes as an interval, except a power chord', () => {
+    expect(analyzeChord(chord('C4', 'E4'), 'C')).toBeNull();
+    expect(analyzeChord(chord('C4', 'F4'), 'C')).toBeNull(); // not "F5/C"
+    expect(analyzeChord(chord('C4', 'G4'), 'C')?.chordSymbol).toBe('C5');
+  });
+  it("doesn't invent a chord over a bass note that isn't in it", () => {
+    expect(analyzeChord(chord('C4', 'Db4', 'E4'), 'C')).toBeNull(); // not "D♭m/C"
+    expect(analyzeChord(chord('C4', 'D4', 'Ab4'), 'C')).toBeNull(); // not "A♭M♭5/C"
+    // …but a whole chord on top of a bass still reads as a slash chord.
+    expect(analyzeChord(chord('C3', 'D4', 'F#4', 'A4'), 'C')?.chordSymbol).toMatch(/^D7?\/C$/);
   });
   it('ignores doubled notes', () => {
     expect(num(chord('C3', 'C4', 'E4', 'G4', 'C5'), 'C')).toBe('1');

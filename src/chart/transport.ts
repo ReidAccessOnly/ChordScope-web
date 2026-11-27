@@ -316,6 +316,8 @@ function beatsPerPulse(): number {
 export function startRecording(): void {
   const s = store();
   stopQuietly();
+  // The take is written into the chart, so show it.
+  if (s.page !== 'chart') s.setSettings({ page: 'chart' });
   recBeatsPerBar = s.timeSig.beats;
   recorder = new LiveRecorder(recBeatsPerBar);
   recStartBar = Math.min(s.sel.bar, s.chart.length);

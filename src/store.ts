@@ -69,6 +69,10 @@ interface PersistedState {
   chartShows: ChartShows;
   /** Which view of the song is showing: the chord chart or the piano score. */
   chartView: 'chart' | 'score';
+  /** Which page is showing: the player (circle of fifths) or the chart. */
+  page: 'play' | 'chart';
+  /** Show the notes on a grand staff beside the circle. */
+  showStaff: boolean;
   /** The shortest note the piano score writes (and plays): 16th or 8th notes. */
   scoreGrid: ScoreGrid;
   /** What goes in the PDF: the chord chart, the piano score, or both. */
@@ -134,7 +138,7 @@ interface Actions {
     patch: Partial<
       Pick<
         PersistedState,
-        'simileStyle' | 'showPushes' | 'showBeatDots' | 'chartShows' | 'chartView' | 'scoreGrid' | 'exportParts' | 'reverb' | 'clickLevel' | 'timingOffsetMs' | 'welcomeSeen' | 'numbering' | 'showScale'
+        'simileStyle' | 'showPushes' | 'showBeatDots' | 'chartShows' | 'chartView' | 'page' | 'showStaff' | 'scoreGrid' | 'exportParts' | 'reverb' | 'clickLevel' | 'timingOffsetMs' | 'welcomeSeen' | 'numbering' | 'showScale'
       >
     >,
   ): void;
@@ -223,6 +227,8 @@ export const useApp = create<AppState>()(
       showBeatDots: true,
       chartShows: 'both',
       chartView: 'chart',
+      page: 'play',
+      showStaff: false,
       scoreGrid: 16,
       exportParts: { chart: true, score: true },
       reverb: 0.26,
@@ -355,6 +361,8 @@ export const useApp = create<AppState>()(
         showBeatDots: s.showBeatDots,
         chartShows: s.chartShows,
         chartView: s.chartView,
+        page: s.page,
+        showStaff: s.showStaff,
         scoreGrid: s.scoreGrid,
         exportParts: s.exportParts,
         reverb: s.reverb,

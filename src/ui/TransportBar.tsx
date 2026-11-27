@@ -14,6 +14,7 @@ export function TransportBar() {
   const clearChart = useApp((s) => s.clearChart);
   const setExportOpen = useApp((s) => s.setExportOpen);
   const toast = useApp((s) => s.toast);
+  const onChart = useApp((s) => s.page === 'chart');
   const [confirmClear, setConfirmClear] = useState(false);
   const [flash, setFlash] = useState(false);
 
@@ -57,7 +58,7 @@ export function TransportBar() {
       <div className="transport-group">
         <button
           type="button"
-          className={`btn btn-rec ${recording ? 'is-active' : ''}`}
+          className={`btn key-btn key-red btn-rec ${recording ? 'is-active' : ''}`}
           onClick={(e) => {
             // Don't leave the button focused: Space would press it again
             // (stopping the take) instead of tapping in or playing.
@@ -88,7 +89,7 @@ export function TransportBar() {
 
         <button
           type="button"
-          className={`btn ${flash ? 'is-flash' : ''}`}
+          className={`btn key-btn key-cream ${flash ? 'is-flash' : ''}`}
           onClick={onCapture}
           disabled={recording}
           title="Write the chord you're holding into the selected spot (C)"
@@ -99,7 +100,7 @@ export function TransportBar() {
 
         <button
           type="button"
-          className={`btn ${playing ? 'is-active' : ''}`}
+          className={`btn key-btn key-orange ${playing ? 'is-active' : ''}`}
           onClick={(e) => {
             e.currentTarget.blur();
             if (playing) stop();
@@ -112,16 +113,16 @@ export function TransportBar() {
           <span>{playing ? 'Stop' : 'Play'}</span>
         </button>
 
-
         <button
           type="button"
-          className={`btn btn-icon ${metronome ? 'is-on' : ''}`}
+          className={`btn key-btn key-yellow ${metronome ? 'is-on' : ''}`}
           aria-pressed={metronome}
           onClick={() => setMetronome(!metronome)}
           title={metronome ? 'Click is on for playback and recording' : 'Click is off (the count-in always clicks)'}
         >
           <IconMetronome />
-          <span className="visually-hidden-narrow">Click</span>
+          <span>Click</span>
+          <span className="key-led" aria-hidden />
         </button>
       </div>
 
@@ -130,34 +131,46 @@ export function TransportBar() {
         {status}
       </p>
 
-      <div className="transport-group">
-        {confirmClear ? (
+      {onChart && (
+        <div className="transport-group">
+          {confirmClear ? (
+            <button
+              type="button"
+              className="btn btn-danger"
+              onClick={() => {
+                if (playing) stop();
+                clearChart();
+                setConfirmClear(false);
+              }}
+              autoFocus
+            >
+              <IconClear />
+              <span>
+                Clear {chartLength} {chartLength === 1 ? 'bar' : 'bars'}?
+              </span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="btn btn-quiet"
+              onClick={() => setConfirmClear(true)}
+              disabled={chartLength === 0 || recording}
+            >
+              <IconClear />
+              <span>Clear</span>
+            </button>
+          )}
           <button
             type="button"
-            className="btn btn-danger"
-            onClick={() => {
-              if (playing) stop();
-              clearChart();
-              setConfirmClear(false);
-            }}
-            autoFocus
+            className="btn btn-primary"
+            onClick={() => setExportOpen(true)}
+            disabled={chartLength === 0 || recording}
           >
-            <IconClear />
-            <span>
-              Clear {chartLength} {chartLength === 1 ? 'bar' : 'bars'}?
-            </span>
+            <IconDownload />
+            <span>Export PDF</span>
           </button>
-        ) : (
-          <button type="button" className="btn btn-quiet" onClick={() => setConfirmClear(true)} disabled={chartLength === 0 || recording}>
-            <IconClear />
-            <span>Clear</span>
-          </button>
-        )}
-        <button type="button" className="btn btn-brass" onClick={() => setExportOpen(true)} disabled={chartLength === 0 || recording}>
-          <IconDownload />
-          <span>Export PDF</span>
-        </button>
-      </div>
+        </div>
+      )}
     </div>
   );
 }

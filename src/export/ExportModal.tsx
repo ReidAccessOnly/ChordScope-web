@@ -226,7 +226,7 @@ function ExportForm({ onClose }: { onClose(): void }) {
           <IconDrive />
           <span>{busy === 'drive' ? 'Saving to Drive…' : 'Save to Google Drive'}</span>
         </button>
-        <button type="submit" className="btn btn-brass" disabled={busy !== null || nothing}>
+        <button type="submit" className="btn btn-primary" disabled={busy !== null || nothing}>
           <IconDownload />
           <span>{busy === 'pdf' ? 'Building PDF…' : 'Save as PDF'}</span>
         </button>

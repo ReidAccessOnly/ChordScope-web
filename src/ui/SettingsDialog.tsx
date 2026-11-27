@@ -64,6 +64,12 @@ function SettingsBody({ onClose }: { onClose(): void }) {
           checked={s.showScale}
           onChange={(v) => set({ showScale: v })}
         />
+        <Toggle
+          label="Show the staff on the Play page"
+          hint="The notes you hold on a grand staff, next to the circle."
+          checked={s.showStaff}
+          onChange={(v) => set({ showStaff: v })}
+        />
       </Group>
 
       <Group title="Chart">

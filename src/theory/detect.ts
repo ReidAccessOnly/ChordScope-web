@@ -27,7 +27,7 @@
  */
 import { Chord } from '@tonaljs/tonal';
 import { type KeyName, degreeOf, isDiatonic, pcOf, prettyAccidentals, simplifyName, spellPc, tonicPc } from './keys';
-import { type NashvilleSymbol, type Quality, degreeToNumeral, functionName, nashvilleSymbol } from './nashville';
+import { type NashvilleSymbol, type Quality, degreeToNumeral, functionName, nashvilleSymbol, prettySuffix } from './nashville';
 
 export interface ChordAnalysis {
   /** Nashville number as plain text, e.g. "5⁷", "6-", "♭7". */
@@ -119,6 +119,19 @@ const QUALITY_TIER: Readonly<Record<Quality, number>> = {
   other: 3,
 };
 
+/**
+ * Chords outside our named qualities that players still use every day
+ * (tonal's raw suffixes). They rank with the plain chords' colour tier and
+ * may be inverted (Cadd9/E); anything else that's "other" is exotic: it
+ * only wins when nothing plainer fits, and only in root position.
+ */
+const COMMON_OTHER: ReadonlySet<string> = new Set([
+  '5', 'Madd9', 'add9', 'madd9', 'm/ma7', 'mMaj7', '9', '9no5', 'm9', 'maj9', 'M9', '6add9', '69', 'm69',
+  '11', 'm11', '13', 'm13', 'maj13', '7add6', '7sus4', '9sus4', '7b9', '7#9', '7#11', '7b13', '7#5', '7b5',
+  'alt7', 'M7b5', 'M7#11', 'maj7#11', '7no5',
+]);
+const isExotic = (c: { quality: Quality; otherSuffix: string }) => c.quality === 'other' && !COMMON_OTHER.has(c.otherSuffix);
+
 /** One interpretation of the held notes, before ranking. */
 interface Candidate {
   rootPc: number;
@@ -132,25 +145,65 @@ interface Candidate {
 
 /**
  * Turn tonal's symbols ("Am7/C", "CM", "C7no5") into structured candidates.
- * The "/C" part is just the bass, which we already know, so it's dropped.
+ * A "/C" at the end is just the bass, which we already know, so it's
+ * dropped. Careful: tonal writes the minor-major seventh as "Cm/ma7", where
+ * the slash is part of the name, so only a slash followed by a note *at
+ * the end* counts as a bass.
+ *
+ * Candidates that read oddly are dropped here (see `sensible`), so a plainer
+ * reading, or none, wins instead.
  */
-function parseCandidates(symbols: string[]): Candidate[] {
+function parseCandidates(symbols: string[], pcs: readonly number[], bassPc: number): Candidate[] {
   const seen = new Set<string>();
   const out: Candidate[] = [];
   symbols.forEach((symbol, tonalIndex) => {
-    const [chordPart] = symbol.split('/');
-    const m = /^([A-G][#b]*)(.*)$/.exec(chordPart);
+    const m = /^([A-G][#b]*)(.*?)(?:\/([A-G][#b]*))?$/.exec(symbol);
     if (!m) return;
     const [, rootName, suffix] = m;
-    const tonalType = Chord.get(chordPart).type;
+    const chordPart = rootName + suffix;
+    const chord = Chord.get(chordPart);
+    const tonalType = chord.type;
     const quality = TONAL_TYPE_TO_QUALITY[tonalType] ?? 'other';
     const rootPc = pcOf(rootName);
-    const id = `${rootPc}:${quality}:${quality === 'other' ? suffix : ''}`;
+    if (!sensible(quality, quality === 'other' ? suffix : '', rootPc, chord.notes.map(pcOf), pcs, bassPc)) return;
+    const id = `${rootPc}:${quality}:${quality === 'other' ? prettySuffix(suffix) : ''}`;
     if (seen.has(id)) return;
     seen.add(id);
     out.push({ rootPc, quality, tonalType, otherSuffix: quality === 'other' ? suffix : '', tonalIndex });
   });
   return out;
+}
+
+/**
+ * Would a player actually call these notes this? tonal will find *a* name
+ * for almost anything; these rules throw out the far-fetched ones.
+ *
+ *  - A bass note that isn't in the chord ("D♭m/C" for C-D♭-E) only makes
+ *    sense with a real chord on top of it: at least three of the chord's
+ *    notes above the bass (D/C over C-D-F♯-A is fine).
+ *  - An exotic chord type (not one of `COMMON_OTHER`, like "m♭6M7") has to
+ *    be in root position: "D♭m♭6M7/A" for A-C-C♯-E is a stretch nobody
+ *    would write. Common colour chords may be inverted (Cadd9/E), given at
+ *    least four notes.
+ */
+function sensible(
+  quality: Quality,
+  otherSuffix: string,
+  rootPc: number,
+  tones: readonly number[],
+  pcs: readonly number[],
+  bassPc: number,
+): boolean {
+  if (!tones.includes(bassPc)) {
+    const onTop = pcs.filter((pc) => pc !== bassPc && tones.includes(pc)).length;
+    if (onTop < 3) return false;
+  }
+  if (quality === 'other' && rootPc !== bassPc) {
+    // Inverted colour chords need enough notes to be heard as one: three
+    // notes are never "D♭m(maj7)/C" (C-D♭-E). Exotic ones stay upright.
+    if (isExotic({ quality, otherSuffix }) || pcs.length <= 3) return false;
+  }
+  return true;
 }
 
 /**
@@ -171,9 +224,9 @@ function parseCandidates(symbols: string[]): Candidate[] {
  */
 function rankCandidates(candidates: Candidate[], key: KeyName, bassPc: number): Candidate[] {
   const sortKey = (c: Candidate) => [
-    c.quality === 'other' ? 1 : 0,
+    isExotic(c) ? 1 : 0,
     isDiatonic(degreeOf(c.rootPc, key), key) ? 0 : 1,
-    QUALITY_TIER[c.quality] + (c.rootPc === bassPc ? 0 : 1.5),
+    (c.quality === 'other' && !isExotic(c) ? 2 : QUALITY_TIER[c.quality]) + (c.rootPc === bassPc ? 0 : 1.5),
     c.tonalIndex,
   ];
   return [...candidates].sort((a, b) => {
@@ -237,7 +290,7 @@ export function letterName(
       ? Chord.get(rootAscii + (otherSuffix ?? ''))
       : Chord.getChord(tonalType ?? QUALITY_TO_TONAL[quality], rootAscii);
   const tones = chord.notes.map(simplifyName);
-  const suffix = quality === 'other' ? (otherSuffix ?? '') : LETTER_SUFFIX[quality];
+  const suffix = quality === 'other' ? prettySuffix(otherSuffix ?? '') : LETTER_SUFFIX[quality];
   let bassAscii: string | null = null;
   if (bassDegree != null && bassDegree !== degree) {
     const bassPc = (tonicPc(key) + bassDegree) % 12;
@@ -279,6 +332,9 @@ export function analyzeChord(midiNotes: readonly number[], key: KeyName): ChordA
   const pcsLowToHigh: number[] = [];
   for (const n of sorted) if (!pcsLowToHigh.includes(n % 12)) pcsLowToHigh.push(n % 12);
   if (pcsLowToHigh.length < 2) return null;
+  // Two notes are an interval, not a chord, with one exception players do
+  // name: a fifth with the root at the bottom is a power chord (C5).
+  if (pcsLowToHigh.length === 2 && (pcsLowToHigh[1] - pcsLowToHigh[0] + 12) % 12 !== 7) return null;
 
   // 2. Name them for tonal. tonal treats the first note as the bass, so the
   //    order matters: it's how "CM/E" comes back for a first inversion.
@@ -286,7 +342,7 @@ export function analyzeChord(midiNotes: readonly number[], key: KeyName): ChordA
 
   // 3. Detect and rank. `assumePerfectFifth` lets tonal recognise a 7th chord
   //    with the fifth left out (C-E-B♭ → C7), which pianists do all the time.
-  const candidates = parseCandidates(Chord.detect(names, { assumePerfectFifth: true }));
+  const candidates = parseCandidates(Chord.detect(names, { assumePerfectFifth: true }), pcsLowToHigh, bassPc);
   if (candidates.length === 0) return null;
   const best = rankCandidates(candidates, key, bassPc)[0];
 

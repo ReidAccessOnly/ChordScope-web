@@ -13,7 +13,7 @@ import { eventTime, held } from './pipeline';
 import { useApp } from './store';
 import { Header } from './ui/Header';
 import { Keyboard } from './ui/Keyboard';
-import { LivePanel } from './ui/LivePanel';
+import { PlayView } from './ui/PlayView';
 import { Toasts } from './ui/Toasts';
 import { TransportBar } from './ui/TransportBar';
 
@@ -183,6 +183,7 @@ export function App() {
   };
 
   const welcomeSeen = useApp((s) => s.welcomeSeen);
+  const page = useApp((s) => s.page);
   const showSoundBanner = !audio.unlocked && !bannerDismissed && welcomeSeen;
 
   return (
@@ -223,9 +224,8 @@ export function App() {
         </button>
       )}
 
-      <main className="main">
-        <LivePanel midiReady={midi.status === 'ready' && midi.devices.length > 0} />
-        <ChartView />
+      <main className={`main page-${page}`}>
+        {page === 'play' ? <PlayView /> : <ChartView />}
         <Keyboard />
         <TransportBar />
       </main>
